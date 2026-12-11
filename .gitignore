@@ -1,7 +1,6 @@
-*.iml
-.gradle/
-local.properties
-.idea/
+rust/target/
 build/
-captures/
-.DS_Store
+app/build/
+.gradle/
+app/src/main/jniLibs/
+*.keystore
