@@ -50,6 +50,10 @@ class MainActivity : Activity() {
         theme = j.optString("theme", "system")
     }
     private lateinit var cards: LinearLayout
+    private lateinit var backButton: Button
+    private lateinit var forwardButton: Button
+    private lateinit var countLabel: TextView
+    private val thumbs = mutableMapOf<WebView, Bitmap>()
     private lateinit var videoPopup: TextView
     private val videos = mutableMapOf<WebView, LinkedHashSet<String>>()
     private var surface = 0
@@ -65,8 +69,8 @@ class MainActivity : Activity() {
         loadSettings()
         val dark = theme == "dark" || theme == "system" && resources.configuration.uiMode and
             Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        surface = if (dark) 0xFF1C1C1E.toInt() else 0xFFF2F2F7.toInt()
-        field = if (dark) 0xFF2C2C2E.toInt() else 0xFFFFFFFF.toInt()
+        surface = if (dark) 0xFF1C1C1E.toInt() else 0xFFE9E9EB.toInt()
+        field = if (dark) 0xFF3A3A3C.toInt() else 0xFFFFFFFF.toInt()
         ink = if (dark) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
         accent = if (dark) 0xFF0A84FF.toInt() else 0xFF007AFF.toInt()
 
@@ -101,15 +105,10 @@ class MainActivity : Activity() {
             addView(address, LinearLayout.LayoutParams(0, dp(48), 1f))
             addView(button("↻") { web.reload() }, LinearLayout.LayoutParams(dp(48), dp(48)))
         }
+        backButton = button("‹") { if (web.canGoBack()) web.goBack() }
+        forwardButton = button("›") { if (web.canGoForward()) web.goForward() }
         tabButton = button("❐") { showTabs() }
-        val toolbar = row(
-            button("‹") { if (web.canGoBack()) web.goBack() },
-            button("›") { if (web.canGoForward()) web.goForward() },
-            button("⇪") { share() },
-            button("☆") { showMenu() },
-            tabButton,
-            button("⚙") { openSettings() }
-        )
+        val toolbar = row(backButton, forwardButton, button("⇪") { share() }, button("☰") { showMenu() }, tabButton)
         videoPopup = TextView(this).apply {
             setTextColor(0xFFFFFFFF.toInt())
             background = rounded(accent, 24)
@@ -135,17 +134,32 @@ class MainActivity : Activity() {
         cards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         overview = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(surface)
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                if (dark) intArrayOf(0xFF1B1B22.toInt(), 0xFF241C26.toInt(), 0xFF1C1B2C.toInt(), 0xFF16202E.toInt())
+                else intArrayOf(0xFFE4DCE8.toInt(), 0xFFFBE3E6.toInt(), 0xFFE3DDF6.toInt(), 0xFFDDEBFF.toInt())
+            )
             visibility = View.GONE
             isClickable = true
             addView(ScrollView(context).apply { addView(cards) }, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(row(
-                button("＋") {
+            countLabel = TextView(context).apply {
+                gravity = Gravity.CENTER
+                setTextColor(ink)
+                textSize = 15f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                background = rounded(field, 14)
+                elevation = dp(3).toFloat()
+            }
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundColor(surface)
+                addView(button("＋") {
                     if (tabs.size < 10) { newTab(); overview.visibility = View.GONE }
                     else toast("Maksimal 10 tab")
-                },
-                button("Selesai") { overview.visibility = View.GONE }
-            ))
+                }, LinearLayout.LayoutParams(0, dp(48), 1f))
+                addView(countLabel, LinearLayout.LayoutParams(0, dp(40), 2f))
+                addView(button("Selesai") { overview.visibility = View.GONE }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            }, LinearLayout.LayoutParams(-1, -2))
         }
         val root = FrameLayout(this).apply {
             setBackgroundColor(surface)
@@ -236,6 +250,7 @@ class MainActivity : Activity() {
     }
 
     private fun showUrl(v: WebView, url: String) {
+        if (v === web) updateNav()
         if (v === web && !address.hasFocus()) address.setText(host(url))
     }
 
@@ -245,6 +260,7 @@ class MainActivity : Activity() {
     }
 
     private fun select(index: Int) {
+        tabs.getOrNull(current)?.let { if (it.visibility == View.VISIBLE) capture(it) }
         current = index
         tabs.forEachIndexed { i, v ->
             v.visibility = if (i == index) View.VISIBLE else View.GONE
@@ -255,6 +271,7 @@ class MainActivity : Activity() {
         showPopup()
         showProgress(web.progress)
         tabButton.text = "❐ ${tabs.size}"
+        updateNav()
     }
 
     private fun rounded(color: Int, radius: Int) =
@@ -321,31 +338,63 @@ class MainActivity : Activity() {
         startActivity(android.content.Intent.createChooser(send, "Bagikan"))
     }
 
+    private fun capture(v: WebView) {
+        if (v.width == 0 || v.height == 0) return
+        try {
+            val h = minOf(v.height, (v.width * 1.45f).toInt())
+            val bmp = Bitmap.createBitmap(v.width / 2, h / 2, Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(bmp)
+            canvas.scale(0.5f, 0.5f)
+            v.draw(canvas)
+            thumbs[v] = bmp
+        } catch (e: Throwable) { }
+    }
+
+    private fun updateNav() {
+        backButton.alpha = if (web.canGoBack()) 1f else 0.3f
+        forwardButton.alpha = if (web.canGoForward()) 1f else 0.3f
+    }
+
     private fun showTabs() {
+        capture(web)
+        countLabel.text = "${tabs.size} Tab"
         cards.removeAllViews()
+        cards.setPadding(dp(12), dp(40), dp(12), dp(12))
         tabs.indices.chunked(2).forEach { pair ->
             val line = LinearLayout(this)
             pair.forEach { i ->
-                val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
+                val frame = FrameLayout(this).apply {
                     background = rounded(field, 16)
-                    setPadding(dp(12), 0, dp(4), dp(12))
-                    addView(button("✕") { current = i; closeTab(); showTabs() },
-                        LinearLayout.LayoutParams(dp(48), dp(48)).apply { gravity = Gravity.END })
+                    clipToOutline = true
+                    thumbs[tabs[i]]?.let {
+                        addView(ImageView(context).apply {
+                            setImageBitmap(it)
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                        })
+                    }
                     addView(TextView(context).apply {
-                        text = tabs[i].title?.ifBlank { null } ?: "Tab baru"
-                        setTextColor(ink)
-                        textSize = 16f
-                        maxLines = 3
-                    }, LinearLayout.LayoutParams(-1, 0, 1f))
-                    addView(TextView(context).apply {
-                        text = host(tabs[i].url)
-                        setTextColor(accent)
-                        maxLines = 1
-                    })
+                        text = "✕"
+                        gravity = Gravity.CENTER
+                        setTextColor(0xFFFFFFFF.toInt())
+                        background = rounded(0x99888888.toInt(), 14)
+                        setOnClickListener { current = i; closeTab(); showTabs() }
+                    }, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.END).apply { setMargins(0, dp(8), dp(8), 0) })
                     setOnClickListener { select(i); overview.visibility = View.GONE }
                 }
-                line.addView(card, LinearLayout.LayoutParams(0, dp(180), 1f).apply { setMargins(dp(8), dp(8), dp(8), dp(8)) })
+                val cell = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(frame, LinearLayout.LayoutParams(-1, dp(240)))
+                    addView(TextView(context).apply {
+                        text = tabs[i].title?.ifBlank { null } ?: host(tabs[i].url).ifBlank { "Halaman Awal" }
+                        setTextColor(ink)
+                        textSize = 13f
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        setPadding(0, dp(8), 0, dp(8))
+                    })
+                }
+                line.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(8), dp(8), dp(8), dp(8)) })
             }
             if (pair.size == 1) line.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(8), 0, dp(8), 0) })
             cards.addView(line)
@@ -356,6 +405,7 @@ class MainActivity : Activity() {
     private fun closeTab() {
         val old = tabs.removeAt(current)
         videos.remove(old)
+        thumbs.remove(old)
         pages.removeView(old)
         old.destroy()
         if (tabs.isEmpty()) newTab() else select(minOf(current, tabs.lastIndex))
@@ -397,7 +447,7 @@ class MainActivity : Activity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     private fun showMenu() {
-        val items = arrayOf("Simpan bookmark", "Bookmark", "Riwayat", "Hapus semua riwayat")
+        val items = arrayOf("Simpan bookmark", "Bookmark", "Riwayat", "Hapus semua riwayat", "Pengaturan")
         AlertDialog.Builder(this).setItems(items) { _, i ->
             when (i) {
                 0 -> web.url?.let {
@@ -406,6 +456,7 @@ class MainActivity : Activity() {
                 }
                 1 -> showList("Bookmark", bookmarks)
                 2 -> showList("Riwayat", history)
+                4 -> openSettings()
                 3 -> AlertDialog.Builder(this)
                     .setMessage("Hapus semua riwayat?")
                     .setPositiveButton("Hapus") { _, _ -> history.delete(); toast("Riwayat dihapus") }

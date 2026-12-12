@@ -75,6 +75,17 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 .pulse{animation:pulse .7s ease-out}@keyframes pulse{from{box-shadow:0 0 0 0 #34c75999}to{box-shadow:0 0 0 16px #34c75900}}
 .media{position:relative;display:grid;place-items:center;height:180px;margin-bottom:18px}.grab{position:absolute;right:10px;bottom:10px;animation:in .45s var(--spring)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+:root{--bg:#f2f2f7;--card:#fff;--ink:#000;--mute:#8a8a8e;--line:rgba(60,60,67,.15);--acc:#007aff;--w1:linear-gradient(170deg,#e4dce8,#fbe3e6 40%,#e3ddf6 70%,#ddebff);--w2:linear-gradient(170deg,#dfe9f0,#e6e4f6 50%,#f7e3ea);--w3:linear-gradient(170deg,#ece8de,#f4e4dd 50%,#e0e6f0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--card:#1c1c1e;--ink:#fff;--mute:#98989f;--line:rgba(255,255,255,.12);--acc:#0a84ff;--w1:linear-gradient(170deg,#1b1b22,#241c26 40%,#1c1b2c 70%,#16202e);--w2:linear-gradient(170deg,#161e26,#1c1b2c 50%,#261c22);--w3:linear-gradient(170deg,#1f1d18,#261d1a 50%,#161c26)}}
+:root[data-theme=dark]{--bg:#000;--card:#1c1c1e;--ink:#fff;--mute:#98989f;--line:rgba(255,255,255,.12);--acc:#0a84ff;--w1:linear-gradient(170deg,#1b1b22,#241c26 40%,#1c1b2c 70%,#16202e);--w2:linear-gradient(170deg,#161e26,#1c1b2c 50%,#261c22);--w3:linear-gradient(170deg,#1f1d18,#261d1a 50%,#161c26)}
+#view.w1{background:var(--w1)}#view.w2{background:var(--w2)}#view.w3{background:var(--w3)}
+.card{border-radius:14px;border:0;backdrop-filter:none}
+.icon{width:64px;height:64px;border-radius:16px;box-shadow:0 1px 3px #0003}
+h2{font-size:20px}.pill{color:var(--acc)}#set .row svg{color:var(--acc)}
+#set{background:var(--bg);backdrop-filter:none}
+#set h1{font-size:17px;text-align:center;margin:8px 0 20px}
+.app #view h1{display:none}.app #view{padding-top:56px}
 </style>
 </head>
 <body>
@@ -189,7 +200,7 @@ function open_(name,detail=true){set.classList.toggle('detail',detail);const bod
 $('gear').onclick=()=>{nav.replaceChildren(el('h1','','Pengaturan'),...Object.keys(pages).map(n=>add(btn('',()=>open_(n),'row'),icon(pages[n][0]),n)),btn('Selesai',()=>set.classList.remove('open')));open_('DNS',false);set.classList.add('open');draw()};
 apply();render();
 const mode=location.hash.slice(1);
-if(mode){$('dock').hidden=true;view.style.paddingBottom='24px';
+if(mode){document.body.classList.add('app');$('dock').hidden=true;view.style.paddingBottom='24px';
   if(mode==='home')go=u=>location.href='https://'+u;
   if(mode==='settings'){$('gear').click();nav.lastChild.onclick=()=>location.href='app://close'}}
 </script>
