@@ -2,9 +2,7 @@ name: Build Reanime Release APK
 
 on:
   push:
-    branches: [dev]
-    tags: ["v*"]
-  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -30,7 +28,7 @@ jobs:
 
       - name: Generate UniFFI Kotlin bindings
         run: |
-          cargo run -p reanime-core --features uniffi/cli --bin uniffi-bindgen             generate core/src/reanime.udl             --language kotlin             --out-dir android/app/src/main/java
+          cargo run -p reanime-core --features bindgen --bin uniffi-bindgen             generate core/src/reanime.udl             --language kotlin             --out-dir android/app/src/main/java
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4

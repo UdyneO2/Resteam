@@ -8,9 +8,9 @@ pub struct Store {
 
 impl Store {
     pub fn open(path: &str) -> Result<Self, ReanimeError> {
-        let conn = Connection::open(path).map_err(|e| ReanimeError::Storage(e.to_string()))?;
+        let conn = Connection::open(path).map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         conn.pragma_update(None, "journal_mode", "WAL")
-            .map_err(|e| ReanimeError::Storage(e.to_string()))?;
+            .map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS anime (
                 id TEXT PRIMARY KEY,
@@ -41,15 +41,15 @@ impl Store {
                 expires_at INTEGER NOT NULL
             );",
         )
-        .map_err(|e| ReanimeError::Storage(e.to_string()))?;
+        .map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         Ok(Self { conn: Mutex::new(conn) })
     }
 
     pub fn upsert_anime(&self, item: &AnimeSummary) -> Result<(), ReanimeError> {
         if item.id.trim().is_empty() || item.title.trim().is_empty() {
-            return Err(ReanimeError::InvalidInput("id and title cannot be empty".into()));
+            return Err(ReanimeError::InvalidInput { msg: "id and title cannot be empty".into() });
         }
-        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage(e.to_string()))?;
+        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         conn.execute(
             "INSERT INTO anime (id, title, cover_url, status, episode_count, rating, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
@@ -70,20 +70,20 @@ impl Store {
                 item.updated_at
             ],
         )
-        .map_err(|e| ReanimeError::Storage(e.to_string()))?;
+        .map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         Ok(())
     }
 
     pub fn search_anime(&self, query: &str, limit: u32) -> Result<Vec<AnimeSummary>, ReanimeError> {
         let pattern = format!("%{}%", query.trim());
         let capped = limit.clamp(1, 100);
-        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage(e.to_string()))?;
+        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         let mut stmt = conn
             .prepare(
                 "SELECT id, title, cover_url, status, episode_count, rating, updated_at
                  FROM anime WHERE title LIKE ?1 ORDER BY updated_at DESC LIMIT ?2",
             )
-            .map_err(|e| ReanimeError::Storage(e.to_string()))?;
+            .map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         let rows = stmt
             .query_map(params![pattern, capped], |row| {
                 Ok(AnimeSummary {
@@ -96,19 +96,19 @@ impl Store {
                     updated_at: row.get(6)?,
                 })
             })
-            .map_err(|e| ReanimeError::Storage(e.to_string()))?;
+            .map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         let mut out = Vec::new();
         for row in rows {
-            out.push(row.map_err(|e| ReanimeError::Storage(e.to_string()))?);
+            out.push(row.map_err(|e| ReanimeError::Storage { msg: e.to_string() })?);
         }
         Ok(out)
     }
 
     pub fn save_progress(&self, p: &EpisodeProgress) -> Result<(), ReanimeError> {
         if p.duration_secs > 0 && p.position_secs > p.duration_secs {
-            return Err(ReanimeError::InvalidInput("position exceeds duration".into()));
+            return Err(ReanimeError::InvalidInput { msg: "position exceeds duration".into() });
         }
-        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage(e.to_string()))?;
+        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         conn.execute(
             "INSERT INTO episode_progress
                 (anime_id, episode_number, position_secs, duration_secs, completed, updated_at)
@@ -127,7 +127,7 @@ impl Store {
                 p.updated_at
             ],
         )
-        .map_err(|e| ReanimeError::Storage(e.to_string()))?;
+        .map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         Ok(())
     }
 
@@ -136,7 +136,7 @@ impl Store {
         anime_id: &str,
         episode_number: u32,
     ) -> Result<Option<EpisodeProgress>, ReanimeError> {
-        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage(e.to_string()))?;
+        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         conn.query_row(
             "SELECT anime_id, episode_number, position_secs, duration_secs, completed, updated_at
              FROM episode_progress WHERE anime_id = ?1 AND episode_number = ?2",
@@ -154,7 +154,7 @@ impl Store {
             },
         )
         .optional()
-        .map_err(|e| ReanimeError::Storage(e.to_string()))
+        .map_err(|e| ReanimeError::Storage { msg: e.to_string() })
     }
 
     pub fn toggle_watchlist(
@@ -163,7 +163,7 @@ impl Store {
         notify_releases: bool,
         now_epoch: i64,
     ) -> Result<(), ReanimeError> {
-        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage(e.to_string()))?;
+        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         let exists: Option<String> = conn
             .query_row(
                 "SELECT anime_id FROM watchlist WHERE anime_id = ?1",
@@ -171,25 +171,25 @@ impl Store {
                 |r| r.get(0),
             )
             .optional()
-            .map_err(|e| ReanimeError::Storage(e.to_string()))?;
+            .map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         if exists.is_some() {
             conn.execute("DELETE FROM watchlist WHERE anime_id = ?1", params![anime_id])
-                .map_err(|e| ReanimeError::Storage(e.to_string()))?;
+                .map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         } else {
             conn.execute(
                 "INSERT INTO watchlist (anime_id, added_at, notify_releases) VALUES (?1, ?2, ?3)",
                 params![anime_id, now_epoch, i32::from(notify_releases)],
             )
-            .map_err(|e| ReanimeError::Storage(e.to_string()))?;
+            .map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         }
         Ok(())
     }
 
     pub fn list_watchlist(&self) -> Result<Vec<WatchlistEntry>, ReanimeError> {
-        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage(e.to_string()))?;
+        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         let mut stmt = conn
             .prepare("SELECT anime_id, added_at, notify_releases FROM watchlist ORDER BY added_at DESC")
-            .map_err(|e| ReanimeError::Storage(e.to_string()))?;
+            .map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         let rows = stmt
             .query_map([], |r| {
                 let notify: i32 = r.get(2)?;
@@ -199,18 +199,18 @@ impl Store {
                     notify_releases: notify != 0,
                 })
             })
-            .map_err(|e| ReanimeError::Storage(e.to_string()))?;
+            .map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         let mut out = Vec::new();
         for row in rows {
-            out.push(row.map_err(|e| ReanimeError::Storage(e.to_string()))?);
+            out.push(row.map_err(|e| ReanimeError::Storage { msg: e.to_string() })?);
         }
         Ok(out)
     }
 
     pub fn prune_expired_cache(&self, now_epoch: i64) -> Result<(), ReanimeError> {
-        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage(e.to_string()))?;
+        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         conn.execute("DELETE FROM http_cache WHERE expires_at <= ?1", params![now_epoch])
-            .map_err(|e| ReanimeError::Storage(e.to_string()))?;
+            .map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         Ok(())
     }
 }

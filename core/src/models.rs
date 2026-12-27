@@ -3,16 +3,16 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum ReanimeError {
-    #[error("Storage error: {0}")]
-    Storage(String),
-    #[error("Network error: {0}")]
-    Network(String),
-    #[error("Invalid input: {0}")]
-    InvalidInput(String),
-    #[error("Item not found: {0}")]
-    NotFound(String),
-    #[error("Serialization error: {0}")]
-    Serialization(String),
+    #[error("Storage error: {msg}")]
+    Storage { msg: String },
+    #[error("Network error: {msg}")]
+    Network { msg: String },
+    #[error("Invalid input: {msg}")]
+    InvalidInput { msg: String },
+    #[error("Item not found: {msg}")]
+    NotFound { msg: String },
+    #[error("Serialization error: {msg}")]
+    Serialization { msg: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

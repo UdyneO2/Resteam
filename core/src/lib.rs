@@ -112,10 +112,10 @@ mod tests {
             completed: false,
             updated_at: 103,
         });
-        assert!(matches!(bad, Err(ReanimeError::InvalidInput(_))));
+        assert!(matches!(bad, Err(ReanimeError::InvalidInput { .. })));
         assert!(matches!(
             client.fetch_json_with_retry("http://insecure.example".into(), 0),
-            Err(ReanimeError::InvalidInput(_))
+            Err(ReanimeError::InvalidInput { .. })
         ));
     }
 }
