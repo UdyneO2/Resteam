@@ -1,13 +1,19 @@
+mod extractor;
 mod models;
 mod network;
 mod store;
 
 use std::sync::Arc;
-pub use models::{AnimeSummary, EpisodeProgress, ReanimeError, WatchlistEntry};
+pub use models::{
+    AnimeSummary, EpisodeProgress, ExtractedItem, HtmlExtractRule, ReanimeError, WatchlistEntry,
+};
 use network::HttpClient;
 use store::Store;
 
 uniffi::include_scaffolding!("reanime");
+
+pub const DEFAULT_SOURCE_URL: &str = "https://api.jikan.moe/v4";
+const SOURCE_KEY: &str = "catalog_source_url";
 
 pub struct ReanimeClient {
     store: Store,
@@ -61,6 +67,63 @@ impl ReanimeClient {
 
     pub fn fetch_json_with_retry(&self, url: String, max_retries: u32) -> Result<String, ReanimeError> {
         self.http.fetch_json_with_retry(&url, max_retries)
+    }
+
+    pub fn sync_jikan_catalog(
+        &self,
+        query: String,
+        now_epoch: i64,
+    ) -> Result<Vec<AnimeSummary>, ReanimeError> {
+        let q = query.trim();
+        let base = self.get_source_url()?;
+        let trimmed_base = base.trim_end_matches('/');
+        let url = if q.is_empty() {
+            format!("{trimmed_base}/top/anime?limit=20")
+        } else {
+            let encoded = q.replace(' ', "%20");
+            format!("{trimmed_base}/anime?q={encoded}&limit=20")
+        };
+        let body = self.http.fetch_json_with_retry(&url, 2)?;
+        let items = extractor::parse_jikan_response(&body, now_epoch)?;
+        for item in &items {
+            self.store.upsert_anime(item)?;
+        }
+        Ok(items)
+    }
+
+    pub fn extract_html_list(
+        &self,
+        rule: HtmlExtractRule,
+    ) -> Result<Vec<ExtractedItem>, ReanimeError> {
+        let html = self.http.fetch_json_with_retry(&rule.list_url, 1)?;
+        extractor::parse_html_list(&html, &rule.list_url, &rule)
+    }
+
+    pub fn extract_video_sources(
+        &self,
+        page_url: String,
+        video_selector: String,
+    ) -> Result<Vec<String>, ReanimeError> {
+        let html = self.http.fetch_json_with_retry(&page_url, 1)?;
+        extractor::parse_video_sources(&html, &page_url, &video_selector)
+    }
+
+    pub fn get_source_url(&self) -> Result<String, ReanimeError> {
+        Ok(self
+            .store
+            .get_setting(SOURCE_KEY)?
+            .filter(|v| !v.trim().is_empty())
+            .unwrap_or_else(|| DEFAULT_SOURCE_URL.to_string()))
+    }
+
+    pub fn set_source_url(&self, url: String) -> Result<(), ReanimeError> {
+        let trimmed = url.trim();
+        if !trimmed.starts_with("https://") {
+            return Err(ReanimeError::InvalidInput {
+                msg: "Source URL must start with https://".into(),
+            });
+        }
+        self.store.set_setting(SOURCE_KEY, trimmed)
     }
 }
 
@@ -117,5 +180,33 @@ mod tests {
             client.fetch_json_with_retry("http://insecure.example".into(), 0),
             Err(ReanimeError::InvalidInput { .. })
         ));
+    }
+
+    #[test]
+    fn parses_html_list_and_video_sources() {
+        let html = r#"
+            <div class="card">
+                <a class="link" href="/watch/ep-1"><h3 class="title">Episode 1</h3></a>
+                <img class="thumb" data-src="//cdn.example.com/ep1.jpg" />
+            </div>
+            <video><source src="/media/ep1.m3u8" type="application/x-mpegURL" /></video>
+        "#;
+        let rule = HtmlExtractRule {
+            name: "Demo".into(),
+            list_url: "https://site.example.com/list".into(),
+            item_selector: ".card".into(),
+            title_selector: ".title".into(),
+            link_selector: ".link".into(),
+            image_selector: ".thumb".into(),
+            video_selector: "".into(),
+        };
+        let items = extractor::parse_html_list(html, &rule.list_url, &rule).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].title, "Episode 1");
+        assert_eq!(items[0].link_url, "https://site.example.com/watch/ep-1");
+        assert_eq!(items[0].image_url, "https://cdn.example.com/ep1.jpg");
+
+        let sources = extractor::parse_video_sources(html, &rule.list_url, "").unwrap();
+        assert_eq!(sources, vec!["https://site.example.com/media/ep1.m3u8"]);
     }
 }

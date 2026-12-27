@@ -14,7 +14,7 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi
+          targets: aarch64-linux-android
 
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
@@ -22,11 +22,10 @@ jobs:
       - name: Run Rust unit tests
         run: cargo test --workspace
 
-      - name: Cross-compile reanime-core
+      - name: Cross-compile reanime-core (arm64-v8a)
         run: |
           cargo ndk \
             -t arm64-v8a \
-            -t armeabi-v7a \
             -o android/app/src/main/jniLibs \
             build --release -p reanime-core
 
@@ -48,12 +47,12 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Build Android Release APK
+      - name: Build Android debug APK (arm64-v8a)
         working-directory: android
-        run: gradle assembleRelease --no-daemon
+        run: gradle assembledebug --no-daemon
 
-      - name: Upload APK artifacts
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: reanime-release-apks
-          path: android/app/build/outputs/apk/release/*.apk
+          name: reanime-arm64-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk

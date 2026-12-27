@@ -42,3 +42,21 @@ pub struct WatchlistEntry {
     pub added_at: i64,
     pub notify_releases: bool,
 }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExtractedItem {
+    pub title: String,
+    pub link_url: String,
+    pub image_url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HtmlExtractRule {
+    pub name: String,
+    pub list_url: String,
+    pub item_selector: String,
+    pub title_selector: String,
+    pub link_selector: String,
+    pub image_selector: String,
+    pub video_selector: String,
+}

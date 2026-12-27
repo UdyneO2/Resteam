@@ -39,6 +39,10 @@ impl Store {
                 cache_key TEXT PRIMARY KEY,
                 payload_json TEXT NOT NULL,
                 expires_at INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
             );",
         )
         .map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
@@ -211,6 +215,28 @@ impl Store {
         let conn = self.conn.lock().map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         conn.execute("DELETE FROM http_cache WHERE expires_at <= ?1", params![now_epoch])
             .map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
+        Ok(())
+    }
+
+    pub fn get_setting(&self, key: &str) -> Result<Option<String>, ReanimeError> {
+        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
+        conn.query_row(
+            "SELECT value FROM settings WHERE key = ?1",
+            params![key],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|e| ReanimeError::Storage { msg: e.to_string() })
+    }
+
+    pub fn set_setting(&self, key: &str, value: &str) -> Result<(), ReanimeError> {
+        let conn = self.conn.lock().map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![key, value],
+        )
+        .map_err(|e| ReanimeError::Storage { msg: e.to_string() })?;
         Ok(())
     }
 }

@@ -37,6 +37,22 @@ dictionary WatchlistEntry {
     boolean notify_releases;
 };
 
+dictionary ExtractedItem {
+    string title;
+    string link_url;
+    string image_url;
+};
+
+dictionary HtmlExtractRule {
+    string name;
+    string list_url;
+    string item_selector;
+    string title_selector;
+    string link_selector;
+    string image_selector;
+    string video_selector;
+};
+
 interface ReanimeClient {
     [Throws=ReanimeError]
     void upsert_anime(AnimeSummary item);
@@ -61,4 +77,19 @@ interface ReanimeClient {
 
     [Throws=ReanimeError]
     string fetch_json_with_retry(string url, u32 max_retries);
+
+    [Throws=ReanimeError]
+    sequence<AnimeSummary> sync_jikan_catalog(string query, i64 now_epoch);
+
+    [Throws=ReanimeError]
+    sequence<ExtractedItem> extract_html_list(HtmlExtractRule rule);
+
+    [Throws=ReanimeError]
+    sequence<string> extract_video_sources(string page_url, string video_selector);
+
+    [Throws=ReanimeError]
+    string get_source_url();
+
+    [Throws=ReanimeError]
+    void set_source_url(string url);
 };
