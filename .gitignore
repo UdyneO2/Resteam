@@ -1,6 +1,0 @@
-rust/target/
-build/
-app/build/
-.gradle/
-app/src/main/jniLibs/
-*.keystore

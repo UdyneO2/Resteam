@@ -1,19 +1,18 @@
-# Browser DEV
+# Reanime
 
-1. Upload isi folder ini (termasuk `.github`) ke repo GitHub.
-2. Buka tab Actions, tunggu "Build APK" selesai.
-3. Unduh artifact `browser-dev-apk`, ekstrak, lalu pasang APK.
+Clean-room Rust-powered Android rebuild scaffold replacing `OneNime.apk` (`com.onenime.app` v1.1.1, Flutter) with a lean **Rust core (`rusqlite` + `reqwest` + UniFFI) + thin native Kotlin/Jetpack Compose shell**.
 
-## APK rilis bertanda tangan
+## Included Files
+- `docs/SPEC.md` — Clean-room architecture & behavioral specification derived from APK metadata/manifest/dependency audit.
+- `docs/BUGS_AND_IMPROVEMENTS.md` — Verified packaging, permission, dependency, and performance defects found in `OneNime.apk` v1.1.1 with concrete fixes.
+- `Cargo.toml` & `core/` — Idiomatic Rust core library with typed models, SQLite persistence (`rusqlite`), unified HTTP client (`reqwest` with timeouts/retry), and UniFFI interface (`reanime.udl`).
+- `android/` — Minimal least-privilege `AndroidManifest.xml` and R8/ABI-split `build.gradle.kts` (`minSdk = 24`, `targetSdk = 36`).
+- `.github/workflows/build-release.yml` — GitHub Actions CI pipeline to cross-compile Rust via `cargo-ndk`, generate UniFFI Kotlin bindings, and build the release APK.
 
-Jalankan sekali di Codespace, di luar folder repo:
-
-    keytool -genkeypair -keystore ~/release.keystore -alias browser -keyalg RSA -keysize 2048 -validity 10000
-    base64 -w0 ~/release.keystore
-
-Di GitHub, buka Settings > Secrets and variables > Actions, lalu buat:
-
-- `KEYSTORE_BASE64`: hasil perintah base64
-- `KEYSTORE_PASSWORD`: password keystore
-
-Simpan cadangan keystore. Jangan commit ke repo.
+## Build (Local or CI)
+```bash
+cargo test --workspace
+rustup target add aarch64-linux-android armv7-linux-androideabi
+cargo install cargo-ndk
+cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --release -p reanime-core
+```

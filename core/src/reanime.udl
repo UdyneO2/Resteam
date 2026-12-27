@@ -1,0 +1,48 @@
+namespace reanime_core {
+    ReanimeClient open_client(string db_path) throws ReanimeError;
+};
+
+[Error]
+enum ReanimeError {
+    "Storage",
+    "Network",
+    "InvalidInput",
+    "NotFound",
+    "Serialization",
+};
+
+dictionary AnimeSummary {
+    string id;
+    string title;
+    string cover_url;
+    string status;
+    u32 episode_count;
+    f32? rating;
+    i64 updated_at;
+};
+
+dictionary EpisodeProgress {
+    string anime_id;
+    u32 episode_number;
+    u32 position_secs;
+    u32 duration_secs;
+    boolean completed;
+    i64 updated_at;
+};
+
+dictionary WatchlistEntry {
+    string anime_id;
+    i64 added_at;
+    boolean notify_releases;
+};
+
+interface ReanimeClient {
+    void upsert_anime(AnimeSummary item) throws ReanimeError;
+    sequence<AnimeSummary> search_anime(string query, u32 limit) throws ReanimeError;
+    void save_progress(EpisodeProgress progress) throws ReanimeError;
+    EpisodeProgress? get_progress(string anime_id, u32 episode_number) throws ReanimeError;
+    void toggle_watchlist(string anime_id, boolean notify_releases, i64 now_epoch) throws ReanimeError;
+    sequence<WatchlistEntry> list_watchlist() throws ReanimeError;
+    void prune_expired_cache(i64 now_epoch) throws ReanimeError;
+    string fetch_json_with_retry(string url, u32 max_retries) throws ReanimeError;
+};
