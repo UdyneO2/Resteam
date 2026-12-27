@@ -2,7 +2,9 @@ name: Build Reanime Release APK
 
 on:
   push:
-    branches: [main]
+    branches: [dev]
+    tags: ["v*"]
+  pull_request:
   workflow_dispatch:
 
 jobs:
